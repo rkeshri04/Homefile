@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Homefile — see your home the way your insurer does</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/"><span class="mark" aria-hidden="true"></span>Homefile</a>
+  <span class="tag">See your home the way your insurer does.</span>
+</header>
+
+<main>
+  <section id="step-address" class="step">
+    <h1>Dropped, surcharged, or about to buy?</h1>
+    <p class="lede">Insurers price your home from wildfire models, flood maps, claims history and aerial imagery you
+      never see. Homefile pulls the same public data for one address, shows what is driving the risk, what would change
+      it, and gives you a file to take to your insurer or agent.</p>
+    <form id="addr-form" class="addr">
+      <label class="sr" for="addr">Home address</label>
+      <input id="addr" type="text" autocomplete="street-address" maxlength="300" required
+             placeholder="Street address, city, state — e.g. 4450 Fourmile Canyon Dr, Boulder, CO">
+      <button id="find" type="submit">Find my home</button>
+    </form>
+    <div class="examples" id="examples" aria-label="Example homes"></div>
+    <p class="error" id="error" role="alert" hidden></p>
+    <ul class="how">
+      <li><strong>12 public sources, one file.</strong> USDA Forest Service wildfire models, FEMA flood maps and
+        flood claims, the National Risk Index, USGS seismic values, fire history, aerial imagery.</li>
+      <li><strong>Your actual yard.</strong> 30–60 cm aerial imagery measures vegetation in the 0–5, 5–30 and 30–100 ft
+        zones that wildfire inspections check.</li>
+      <li><strong>What to do about it.</strong> Fixes ranked by impact, discounts you may be owed, and your rights in
+        your state.</li>
+    </ul>
+  </section>
+
+  <section id="step-pin" class="step" hidden>
+    <h2>Is the pin on your house?</h2>
+    <p class="lede" id="pin-msg">Address lookups land on the street. We moved the pin to the nearest roof — drag it
+      if it picked the wrong one. Distances to vegetation are measured from this building.</p>
+    <div id="pinmap" role="application" aria-label="Map: drag the pin onto your house"></div>
+    <div class="actions">
+      <button id="build" type="button">Build my home file</button>
+      <button id="back" type="button" class="ghost">Change address</button>
+      <span class="hint" id="pin-hint"></span>
+    </div>
+  </section>
+
+  <section id="progress" class="progress" hidden aria-live="polite">
+    <h2>Pulling the record for this home</h2>
+    <ul id="steps"></ul>
+  </section>
+
+  <article id="report" class="report" hidden></article>
+
+  <section class="sealcheck">
+    <h2>Received a Homefile?</h2>
+    <p>Check that nothing in it was changed after it was generated.</p>
+    <label class="drop"><input type="file" id="file" accept="application/json,.json"><span>Choose a .json file</span></label>
+    <p id="sealresult" role="status"></p>
+  </section>
+</main>
+
+<footer>
+  <p>Data: USDA Forest Service Wildfire Risk to Communities · FEMA National Flood Hazard Layer, National Risk Index,
+    OpenFEMA NFIP claims and disaster declarations · USGS seismic design maps · NIFC fire perimeters · USDA NAIP aerial
+    imagery via Microsoft Planetary Computer · ESA WorldCover · US Census geocoder · © OpenStreetMap contributors.
+    Homefile is information, not insurance or legal advice; insurers use their own models.</p>
+</footer>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
