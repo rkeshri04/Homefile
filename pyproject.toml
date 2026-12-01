@@ -1,0 +1,2 @@
+[tool.vercel]
+entrypoint = "homefile.server:app"

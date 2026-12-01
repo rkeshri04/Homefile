@@ -1,4 +1,6 @@
 """Offline tests (no network)."""
+from types import SimpleNamespace
+
 import numpy as np
 import pytest
 
@@ -109,3 +111,47 @@ def test_seal_detects_tampering():
     d2 = engine.assemble(Place(1, 1), [F("x", "flood", 1)])
     d2["summary"]["message"] = "All fine"
     assert not engine.check_seal(d2)["valid"]
+
+
+def test_home_files_use_local_storage_outside_vercel(tmp_path, monkeypatch):
+    monkeypatch.setattr(engine, "STORE", tmp_path)
+    for name in ("VERCEL", "VERCEL_ENV", *engine._BLOB_CREDENTIALS):
+        monkeypatch.delenv(name, raising=False)
+    d = {"id": "test-file_1", "summary": {"message": "saved"}}
+
+    engine.save(d)
+
+    assert engine.load(d["id"]) == d
+
+
+def test_home_files_use_private_vercel_blob(monkeypatch):
+    from vercel.blob import sync as blob
+
+    monkeypatch.setenv("BLOB_STORE_ID", "store_test")
+    saved = {}
+
+    def put_blob(pathname, body, **kwargs):
+        saved[pathname] = body
+        assert kwargs == {"access": "private", "content_type": "application/json"}
+
+    def get_blob(pathname, **kwargs):
+        assert kwargs == {"access": "private"}
+        return SimpleNamespace(body=saved[pathname])
+
+    monkeypatch.setattr(blob, "put_blob", put_blob)
+    monkeypatch.setattr(blob, "get_blob", get_blob)
+    d = {"id": "test-file_1", "summary": {"message": "saved"}}
+
+    engine.save(d)
+
+    assert engine.load(d["id"]) == d
+    assert "homefile/files/test-file_1.json" in saved
+
+
+def test_vercel_without_blob_storage_fails_clearly(monkeypatch):
+    monkeypatch.setenv("VERCEL", "1")
+    for name in engine._BLOB_CREDENTIALS:
+        monkeypatch.delenv(name, raising=False)
+
+    with pytest.raises(RuntimeError, match="Vercel Blob"):
+        engine.save({"id": "test-file"})

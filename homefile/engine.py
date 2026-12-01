@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import secrets
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
@@ -15,6 +16,7 @@ from .playbook import actions, rights
 from .sources import flood, hazards, imagery, wildfire
 
 STORE = Path(__file__).resolve().parent.parent / "data" / "files"
+_BLOB_CREDENTIALS = ("BLOB_STORE_ID", "BLOB_READ_WRITE_TOKEN", "VERCEL_BLOB_READ_WRITE_TOKEN")
 PERILS = {"wildfire": "Wildfire", "flood": "Flood", "wind": "Wind & hail", "earthquake": "Earthquake",
           "heat": "Heat & drought", "winter": "Winter storms", "history": "Disaster history"}
 
@@ -158,7 +160,25 @@ def build(p: Place) -> dict[str, Any]:
     return assemble(p, out)
 
 
+def _use_vercel_blob() -> bool:
+    if any(os.getenv(name) for name in _BLOB_CREDENTIALS):
+        return True
+    if os.getenv("VERCEL") or os.getenv("VERCEL_ENV"):
+        raise RuntimeError("Connect a Vercel Blob store to this project before saving home files.")
+    return False
+
+
+def _blob_path(fid: str) -> str:
+    return f"homefile/files/{fid}.json"
+
+
 def save(d: dict) -> None:
+    if _use_vercel_blob():
+        from vercel.blob import sync as blob
+
+        blob.put_blob(_blob_path(d["id"]), json.dumps(d).encode("utf-8"),
+                      access="private", content_type="application/json")
+        return
     STORE.mkdir(parents=True, exist_ok=True)
     (STORE / f"{d['id']}.json").write_text(json.dumps(d))
 
@@ -166,5 +186,12 @@ def save(d: dict) -> None:
 def load(fid: str) -> dict | None:
     if not fid.replace("-", "").replace("_", "").isalnum():
         return None
+    if _use_vercel_blob():
+        from vercel.blob import sync as blob
+
+        try:
+            return json.loads(blob.get_blob(_blob_path(fid), access="private").body)
+        except blob.BlobNotFoundError:
+            return None
     p = STORE / f"{fid}.json"
     return json.loads(p.read_text()) if p.exists() else None

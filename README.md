@@ -65,6 +65,14 @@ python -m homefile report "4450 Fourmile Canyon Dr, Boulder, CO 80302"
 python -m pytest -q
 ```
 
+## Deploy on Vercel
+
+The root `pyproject.toml` points Vercel to the FastAPI app in `homefile/server.py`. Import the GitHub repository as a
+Vercel project and deploy it with the default Python settings. Create a **private** Blob store from the project's
+Storage tab and connect it to the project; Vercel supplies the credentials used to store and retrieve generated home
+files. Without Blob credentials, the app uses local file storage for development and refuses to save files when
+running on Vercel.
+
 No API keys are needed. The hosts it calls are listed in the table above (plus `planetarycomputer.microsoft.com`,
 `naipeuwest.blob.core.windows.net`, `imagery.geoplatform.gov`, `hazards.fema.gov`, `www.fema.gov`,
 `services.arcgis.com`, `services3.arcgis.com`, `earthquake.usgs.gov`, `geocoding.geo.census.gov`,
