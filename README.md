@@ -1,5 +1,7 @@
 # Homefile
 
+![Home](assets/home.png)
+
 **See your home the way your insurer does — and what would change it.**
 
 Type a US address. Homefile pulls a dozen public datasets for that exact house: wildfire models, flood maps,
@@ -24,6 +26,8 @@ agencies. Homefile puts it in one place and turns it into actions.
 independent agents shopping a hard-to-place risk, and mitigation contractors who want to show before/after.
 
 ## What it checks
+
+![Demo-1](assets/demo-1.png)![Demo-2](assets/demo-2.png)
 
 | Source | What Homefile uses it for |
 |---|---|
