@@ -43,8 +43,9 @@ async function locate() {
   showError(""); $("find").disabled = true; $("find").textContent = "Finding…";
   try {
     const r = await fetch("api/locate", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ query: q }) });
-    const j = await r.json();
-    if (!r.ok) throw new Error(typeof j.detail === "string" ? j.detail : "Address lookup failed.");
+    const j = await r.json().catch(() => null);
+    if (!r.ok) throw new Error(typeof j?.detail === "string" ? j.detail : `Address lookup failed (HTTP ${r.status}).`);
+    if (!j) throw new Error("Address lookup returned an invalid response. Please try again.");
     chosen = { lat: j.pin.lat, lon: j.pin.lon, address: j.best.label };
     show("step-pin");
     $("pin-msg").textContent = j.pin.snapped

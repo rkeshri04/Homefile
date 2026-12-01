@@ -4,7 +4,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from homefile import engine, geo
+from homefile import engine, geo, net
 from homefile.models import Finding, Place, level_from
 from homefile.playbook import actions, rights
 from homefile.sources import imagery
@@ -155,3 +155,10 @@ def test_vercel_without_blob_storage_fails_clearly(monkeypatch):
 
     with pytest.raises(RuntimeError, match="Vercel Blob"):
         engine.save({"id": "test-file"})
+
+
+def test_vercel_source_cache_uses_writable_tmp_directory(monkeypatch):
+    monkeypatch.setenv("VERCEL", "1")
+    monkeypatch.delenv("HOMEFILE_CACHE", raising=False)
+
+    assert str(net._cache_dir()) == "/tmp/homefile-cache"

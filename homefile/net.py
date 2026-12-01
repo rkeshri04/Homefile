@@ -11,7 +11,6 @@ from typing import Any
 import httpx
 
 UA = "homefile/0.1 (property risk report)"
-CACHE_DIR = Path(os.environ.get("HOMEFILE_CACHE", Path(__file__).resolve().parent.parent / "data" / "cache"))
 _client = httpx.Client(timeout=60, headers={"User-Agent": UA}, follow_redirects=True)
 
 
@@ -19,10 +18,18 @@ class SourceError(RuntimeError):
     pass
 
 
+def _cache_dir() -> Path:
+    if "HOMEFILE_CACHE" in os.environ:
+        return Path(os.environ["HOMEFILE_CACHE"])
+    if os.getenv("VERCEL"):
+        return Path("/tmp/homefile-cache")
+    return Path(__file__).resolve().parent.parent / "data" / "cache"
+
+
 def get_json(url: str, params: dict[str, Any] | None = None, *, post: dict | None = None,
              cache: bool = True, retries: int = 3, ttl_days: float = 30) -> Any:
     key = hashlib.sha256(json.dumps([url, params, post], sort_keys=True).encode()).hexdigest()[:32]
-    path = CACHE_DIR / f"{key}.json"
+    path = _cache_dir() / f"{key}.json"
     if cache and path.exists() and time.time() - path.stat().st_mtime < ttl_days * 86400:
         return json.loads(path.read_text())
     last: Exception | None = None
