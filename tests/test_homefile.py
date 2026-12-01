@@ -1,10 +1,12 @@
 """Offline tests (no network)."""
+import json
 from types import SimpleNamespace
 
+from fastapi.testclient import TestClient
 import numpy as np
 import pytest
 
-from homefile import engine, geo, net
+from homefile import engine, geo, net, server
 from homefile.models import Finding, Place, level_from
 from homefile.playbook import actions, rights
 from homefile.sources import imagery
@@ -185,3 +187,20 @@ def test_source_request_succeeds_if_cache_cannot_be_written(tmp_path, monkeypatc
     monkeypatch.setattr(net, "_client", Client())
 
     assert net.get_json("https://example.invalid", retries=0) == {"result": "ok"}
+
+
+def test_report_stream_surfaces_file_save_failure(monkeypatch):
+    place = Place(40, -105)
+    monkeypatch.setattr(server.geo, "place_at", lambda *_: place)
+    monkeypatch.setattr(server.engine, "task_names", lambda: [])
+    monkeypatch.setattr(server.engine, "gather", lambda _: iter(()))
+    monkeypatch.setattr(server.engine, "assemble", lambda *_: {"id": "test"})
+
+    def fail_save(_):
+        raise RuntimeError("storage unavailable")
+
+    monkeypatch.setattr(server.engine, "save", fail_save)
+    response = TestClient(server.app).post("/api/report", json={"lat": 40, "lon": -105})
+    events = [json.loads(line) for line in response.text.splitlines()]
+
+    assert events[-1]["type"] == "error"

@@ -84,12 +84,20 @@ async function build() {
     const r = await fetch("api/report", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(chosen) });
     if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(typeof j.detail === "string" ? j.detail : "Could not build the report."); }
     const reader = r.body.getReader(), dec = new TextDecoder();
-    let buf = "", done = false;
+    let buf = "", done = false, gotTerminalEvent = false;
+    const handleLine = (line) => {
+      if (!line.trim()) return;
+      const ev = JSON.parse(line);
+      if (ev.type === "file" || ev.type === "error") gotTerminalEvent = true;
+      onEvent(ev);
+    };
     while (!done) {
       const c = await reader.read(); done = c.done;
       buf += dec.decode(c.value || new Uint8Array(), { stream: !done });
-      let i; while ((i = buf.indexOf("\n")) >= 0) { const line = buf.slice(0, i); buf = buf.slice(i + 1); if (line.trim()) onEvent(JSON.parse(line)); }
+      let i; while ((i = buf.indexOf("\n")) >= 0) { const line = buf.slice(0, i); buf = buf.slice(i + 1); handleLine(line); }
     }
+    if (buf.trim()) handleLine(buf);
+    if (!gotTerminalEvent) throw new Error("The report stream ended before Homefile could finish. Check Vercel Function Logs and confirm Blob storage is connected.");
   } catch (e) { $("progress").hidden = true; $("step-pin").hidden = false; showError(e.message); $("step-address").hidden = false; }
   finally { $("build").disabled = false; }
 }
@@ -103,6 +111,9 @@ function onEvent(ev) {
   } else if (ev.type === "file") {
     $("progress").hidden = true; render(ev.file);
     history.replaceState(null, "", `?f=${ev.file.id}`);
+  } else if (ev.type === "error") {
+    $("progress").hidden = true; $("step-address").hidden = false;
+    showError(ev.message);
   }
 }
 

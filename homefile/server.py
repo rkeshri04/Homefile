@@ -9,6 +9,7 @@ POST /api/check-seal                  → verify a downloaded home file
 from __future__ import annotations
 
 import json
+import logging
 from pathlib import Path
 from typing import Any, Iterator
 
@@ -21,6 +22,7 @@ from . import __version__, engine, geo
 from .sources import imagery
 
 WEB = Path(__file__).resolve().parent.parent / "web"
+logger = logging.getLogger(__name__)
 app = FastAPI(title="Homefile", version=__version__)
 
 
@@ -78,8 +80,14 @@ def report(req: ReportRequest) -> StreamingResponse:
             found += fs
             yield json.dumps({"type": "progress", "task": name,
                               "ok": all(f.status == "ok" for f in fs)}) + "\n"
-        d = engine.assemble(place, found)
-        engine.save(d)
+        try:
+            d = engine.assemble(place, found)
+            engine.save(d)
+        except Exception:
+            logger.exception("Could not assemble or save the home file")
+            yield json.dumps({"type": "error", "message":
+                              "Homefile couldn't finish the report. Check Vercel Function Logs and confirm Blob storage is connected."}) + "\n"
+            return
         yield json.dumps({"type": "file", "file": d}) + "\n"
 
     return StreamingResponse(stream(), media_type="application/x-ndjson",
