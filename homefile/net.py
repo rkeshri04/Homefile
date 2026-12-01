@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import os
 import time
 from pathlib import Path
@@ -12,6 +13,7 @@ import httpx
 
 UA = "homefile/0.1 (property risk report)"
 _client = httpx.Client(timeout=60, headers={"User-Agent": UA}, follow_redirects=True)
+_logger = logging.getLogger(__name__)
 
 
 class SourceError(RuntimeError):
@@ -19,10 +21,10 @@ class SourceError(RuntimeError):
 
 
 def _cache_dir() -> Path:
+    if os.getenv("VERCEL") or os.getenv("VERCEL_ENV"):
+        return Path("/tmp/homefile-cache")
     if "HOMEFILE_CACHE" in os.environ:
         return Path(os.environ["HOMEFILE_CACHE"])
-    if os.getenv("VERCEL"):
-        return Path("/tmp/homefile-cache")
     return Path(__file__).resolve().parent.parent / "data" / "cache"
 
 
@@ -30,8 +32,12 @@ def get_json(url: str, params: dict[str, Any] | None = None, *, post: dict | Non
              cache: bool = True, retries: int = 3, ttl_days: float = 30) -> Any:
     key = hashlib.sha256(json.dumps([url, params, post], sort_keys=True).encode()).hexdigest()[:32]
     path = _cache_dir() / f"{key}.json"
-    if cache and path.exists() and time.time() - path.stat().st_mtime < ttl_days * 86400:
-        return json.loads(path.read_text())
+    if cache:
+        try:
+            if path.exists() and time.time() - path.stat().st_mtime < ttl_days * 86400:
+                return json.loads(path.read_text())
+        except (OSError, ValueError) as e:
+            _logger.warning("Could not read source cache %s: %s", path, e)
     last: Exception | None = None
     for attempt in range(retries + 1):
         try:
@@ -43,8 +49,11 @@ def get_json(url: str, params: dict[str, Any] | None = None, *, post: dict | Non
             if isinstance(data, dict) and isinstance(data.get("error"), dict):  # ArcGIS reports errors in a 200
                 raise SourceError(f"{data['error'].get('message')} {data['error'].get('details') or ''}")
             if cache:
-                CACHE_DIR.mkdir(parents=True, exist_ok=True)
-                path.write_text(json.dumps(data))
+                try:
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_text(json.dumps(data))
+                except OSError as e:
+                    _logger.warning("Could not write source cache %s: %s", path, e)
             return data
         except SourceError:
             raise

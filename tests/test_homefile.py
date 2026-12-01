@@ -158,7 +158,30 @@ def test_vercel_without_blob_storage_fails_clearly(monkeypatch):
 
 
 def test_vercel_source_cache_uses_writable_tmp_directory(monkeypatch):
-    monkeypatch.setenv("VERCEL", "1")
-    monkeypatch.delenv("HOMEFILE_CACHE", raising=False)
+    monkeypatch.setenv("VERCEL_ENV", "production")
+    monkeypatch.setenv("HOMEFILE_CACHE", "/vercel/path0/data/cache")
 
     assert str(net._cache_dir()) == "/tmp/homefile-cache"
+
+
+def test_source_request_succeeds_if_cache_cannot_be_written(tmp_path, monkeypatch):
+    cache_file = tmp_path / "cache-is-a-file"
+    cache_file.write_text("not a directory")
+    monkeypatch.setattr(net, "_cache_dir", lambda: cache_file)
+
+    class Response:
+        status_code = 200
+
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {"result": "ok"}
+
+    class Client:
+        def get(self, *args, **kwargs):
+            return Response()
+
+    monkeypatch.setattr(net, "_client", Client())
+
+    assert net.get_json("https://example.invalid", retries=0) == {"result": "ok"}
